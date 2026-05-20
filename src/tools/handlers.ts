@@ -16,10 +16,13 @@ async function handleReadFile(input: AnthropicToolInput): Promise<string> {
 }
 
 async function handleWriteFile(input: AnthropicToolInput): Promise<{ bytesWritten: number }> {
+  if (input.content == null) {
+    throw Object.assign(new Error('write_file requires content'), { code: 'EINVAL' });
+  }
   const resolved = resolvePath(input.path);
   await mkdir(path.dirname(resolved), { recursive: true });
-  await writeFile(resolved, input.content ?? '');
-  return { bytesWritten: Buffer.byteLength(input.content ?? '') };
+  await writeFile(resolved, input.content);
+  return { bytesWritten: Buffer.byteLength(input.content) };
 }
 
 async function handleListDirectory(
@@ -38,7 +41,8 @@ async function handleListDirectory(
 async function handleSearchFiles(
   input: AnthropicToolInput,
 ): Promise<{ path: string; snippet: string | null }[]> {
-  const resolved = resolvePath(input.path);
+  // fast-glob requires forward slashes on all platforms
+  const resolved = resolvePath(input.path).replace(/\\/g, '/');
   const pattern = input.namePattern
     ? `${resolved}/**/${input.namePattern}`
     : `${resolved}/**/*`;

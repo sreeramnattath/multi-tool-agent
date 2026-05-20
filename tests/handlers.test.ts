@@ -80,6 +80,31 @@ describe('executeHandler — search_files', () => {
   });
 });
 
+describe('executeHandler — tilde expansion', () => {
+  it('read_file expands ~/path to os.homedir()', async () => {
+    mockReadFile.mockResolvedValue('home content');
+    await executeHandler('read_file', { path: '~/notes.txt' });
+    const calledPath = mockReadFile.mock.calls[0][0] as string;
+    expect(calledPath).not.toContain('~');
+    expect(calledPath).toContain('notes.txt');
+  });
+
+  it('write_file expands ~/path to os.homedir()', async () => {
+    mockMkdir.mockResolvedValue(undefined);
+    mockWriteFile.mockResolvedValue(undefined);
+    await executeHandler('write_file', { path: '~/out.txt', content: 'x' });
+    const calledPath = mockWriteFile.mock.calls[0][0] as string;
+    expect(calledPath).not.toContain('~');
+    expect(calledPath).toContain('out.txt');
+  });
+});
+
+describe('executeHandler — write_file missing content', () => {
+  it('throws EINVAL when content is absent', async () => {
+    await expect(executeHandler('write_file', { path: '/tmp/out.txt' })).rejects.toMatchObject({ code: 'EINVAL' });
+  });
+});
+
 describe('executeHandler — unknown tool', () => {
   it('throws for an unknown tool name', async () => {
     await expect(executeHandler('delete_file', { path: '/tmp/x' })).rejects.toThrow('Unknown tool: delete_file');
