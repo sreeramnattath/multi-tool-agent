@@ -39,7 +39,7 @@ describe('writeCriticalLog', () => {
 });
 
 describe('invokeFallbackAgent', () => {
-  it('calls Claude with max_tokens 512 and read-only tools', async () => {
+  it('calls Claude with max_tokens 512 and returns text response', async () => {
     mockCreate.mockResolvedValue({
       content: [{ type: 'text', text: 'I can only read files.' }],
     });
@@ -47,8 +47,7 @@ describe('invokeFallbackAgent', () => {
     expect(result).toBe('I can only read files.');
     const callArgs = mockCreate.mock.calls[0][0] as Record<string, unknown>;
     expect(callArgs.max_tokens).toBe(512);
-    const tools = callArgs.tools as { name: string }[];
-    expect(tools.every((t) => t.name !== 'write_file')).toBe(true);
+    expect(callArgs.tools).toBeUndefined();
   });
 
   it('returns fallback message when response has no text block', async () => {

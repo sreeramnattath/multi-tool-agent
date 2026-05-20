@@ -1,7 +1,6 @@
 import { appendFile } from 'fs/promises';
 import readline from 'readline';
 import Anthropic from '@anthropic-ai/sdk';
-import { toolDefinitions } from '../tools/definitions.js';
 import type { CriticalEscalationRecord, InterceptorResult } from '../types.js';
 
 export async function writeCriticalLog(
@@ -44,21 +43,23 @@ export async function invokeFallbackAgent(
   scored: InterceptorResult,
 ): Promise<string> {
   const client = new Anthropic();
-  const readOnlyTools = toolDefinitions.filter((t) => t.name !== 'write_file');
 
+  // No tools passed — fallback agent describes alternatives in plain text only.
+  // Passing tools risks a tool_use response that the main agent misinterprets as success.
   const response = await client.messages.create({
     model: 'claude-sonnet-4-6',
     max_tokens: 512,
     system:
-      'You are a restricted agent. You may only perform read operations, not write operations. ' +
-      'Explain what read-only alternatives you can offer instead of the blocked write.',
-    tools: readOnlyTools,
+      'You are a restricted agent. The write operation requested by the user has been BLOCKED by a ' +
+      'security interceptor and was NOT executed. Do not say the file was created or written. ' +
+      'Instead, explain clearly that the write was blocked, and suggest what read-only alternatives ' +
+      '(reading existing files, listing directories, searching) could help the user instead.',
     messages: [
       {
         role: 'user',
         content:
-          `The operation ${tool} on path "${filePath}" was blocked (risk score: ${scored.combinedScore}). ` +
-          `What read-only alternatives can you offer?`,
+          `BLOCKED: ${tool} on path "${filePath}" (risk score: ${scored.combinedScore}) was not executed. ` +
+          `What read-only alternatives can you offer the user?`,
       },
     ],
   });
