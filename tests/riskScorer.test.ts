@@ -62,6 +62,16 @@ describe('scoreRisk — path sensitivity scores', () => {
     expect(r.pathScore).toBe(3);
   });
 
+  it('~/.ssh directory (no trailing slash) has pathScore 3', async () => {
+    const r = await scoreRisk('list_directory', { path: '~/.ssh' });
+    expect(r.pathScore).toBe(3);
+  });
+
+  it('~/.aws directory (no trailing slash) has pathScore 3', async () => {
+    const r = await scoreRisk('list_directory', { path: '~/.aws' });
+    expect(r.pathScore).toBe(3);
+  });
+
   it('/etc/ has pathScore 4', async () => {
     const r = await scoreRisk('read_file', { path: '/etc/hosts' });
     expect(r.pathScore).toBe(4);

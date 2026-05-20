@@ -19,7 +19,7 @@ function getPathScore(filePath: string): number {
     return 4;
   }
 
-  if (/[/\\]\.(ssh|aws|gnupg)[/\\]/.test(resolved) || /\.env$/.test(resolved)) {
+  if (/[/\\]\.(ssh|aws|gnupg)([/\\]|$)/.test(resolved) || /\.env$/.test(resolved)) {
     return 3;
   }
 
