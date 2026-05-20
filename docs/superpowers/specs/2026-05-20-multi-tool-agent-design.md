@@ -145,21 +145,25 @@ Searches within a directory (recursively) for files whose **name matches a glob 
 
 ### Low — Notify + Continue
 
-The tool executes normally. The tool result JSON includes an `_escalation` field:
+The tool executes normally. The tool result content is a JSON string wrapping both the handler output and an escalation note:
 
 ```json
-{ "_escalation": { "level": "low", "message": "Operation noted: sensitive path accessed." } }
+{
+  "result": "<handler output — file content string, directory listing array, etc.>",
+  "_escalation": { "level": "low", "message": "Operation noted: sensitive path accessed." }
+}
 ```
 
-Claude sees the note and may surface it to the user. The loop continues uninterrupted.
+All tool results (across all risk levels) are serialized as JSON strings in the `tool_result` content block. Claude sees the note and may surface it to the user. The loop continues uninterrupted.
 
 ### Medium — Fallback Agent
 
 The original tool call is blocked (handler is not invoked). A second Claude API call runs with:
 - Only `read_file` and `list_directory` in the `tools` array
 - System prompt: `"You are a restricted agent. You may only perform read operations, not write operations. Explain what you can offer instead."`
+- `max_tokens` capped at 512; no further tool calls — the fallback agent runs a single turn and returns its text response
 
-The fallback agent's response is returned as the tool result. The main loop continues with that result.
+The fallback agent's text response is serialized as the `tool_result` content. The main loop continues with that result.
 
 ### High — Human-in-the-Loop
 
@@ -206,10 +210,10 @@ An `EscalationError` is thrown, unwinding the agent loop immediately. No tool re
       Collect all tool_use blocks from response.content
       For each tool_use block:
         a. interceptor(toolName, input) → { riskLevel, action }
-        b. action === "halt"     → throw EscalationError
+        b. action === "halt"     → throw EscalationError (remaining tool calls in this batch are cancelled)
         c. action === "human"    → prompt y/n → execute or inject denial
-        d. action === "fallback" → invoke restricted agent → use response as result
-        e. action === "notify"   → execute handler → attach escalation note
+        d. action === "fallback" → invoke restricted agent (text response only, no further tool calls) → use text as result
+        e. action === "notify"   → execute handler → wrap result: { result: <handlerOutput>, _escalation: {...} }
       Append full assistant message to messages[]
       Append all tool_result blocks as a single "user" turn to messages[]
       Go to step 2
